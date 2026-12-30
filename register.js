@@ -154,37 +154,40 @@ function counter(q){
 function register(t){
  pic('checkout',0,0,1600,900)
  const shopScan=game.screen==='scan',a=game.action,ending=a?.kind==='five'
- let mother={m:true,x:1314,y:887,scale:1.16,dir:-1,nod:.17},son={m:false,x:1491,y:806,scale:1.07,dir:-1}
+ let mother={m:true,x:1305,y:862,scale:1.19,dir:-1,frame:0}
+ let son={m:false,x:1495,y:783,scale:1.12,dir:-1,frame:0}
  let packed=game.packed,carry,phase=0,slide=0,bagX=1323,high=0
  if(!shopScan){
   const f=a?.kind==='pack'?a.f:0,n=f?(a.to-a.from):0,u=Math.max(0,f*(n+1)-1)
   packed+=Math.floor(u)
+  if(f&&!a.skip&&u<.08&&f<.87){
+   son.frame=7
+   son.jump=opt.calm?0:Math.sin(Math.PI*Math.min(1,f*(n+1)))*21
+  }
   if(f&&u>0&&packed<a.to){
    phase=u%1
-   let j=packed,item=game.bought[j],toHand=ramp(phase,0,.32),up=ramp(phase,.32,.69),put=ramp(phase,.7,.95)
-   let px=mix(1091,1208,toHand)+up*115,py=734-91*toHand-136*up+132*put
-   slide=toHand
+   const item=game.bought[packed],lift=ramp(phase,0,.42),put=ramp(phase,.46,.94)
+   slide=lift
+   mother.frame=phase>.03&&phase<.91?6:0
+   mother.x+=60*lift
+   mother.y+=35*(1-lift)
+   const px=mix(1091,1217,lift)+put*106,py=745-lift*180+put*82-Math.sin(put*PI)*75
    carry=[item,px,py]
-   mother.bend=44*toHand*(1-up)
-   mother.lean=.09*toHand
-   const startHand=[1268,597],hand=[px+19,py+8]
-   mother.hand=lerp(startHand,hand,ramp(phase,.02,.32)-ramp(phase,.83,1))
-   mother.nod=.13+.13*toHand
-   if(phase>.26&&phase<.92){mother.item=[px,py];mother.size=70;mother.held=item;carry=null}
-   son.jump=30*Math.sin(phase*PI);son.nod=-.13*up
   }
  }
  if(ending){
-  high=ramp(a.f,.1,.52)-ramp(a.f,.72,1)
-  son.jump=68*high;mother.dir=1;mother.nod=.17
-  mother.hand=lerp([1293,627],[1411,445],high)
-  son.hand=lerp([1456,683],[1408,445],high)
+  high=ramp(a.f,.1,.48)-ramp(a.f,.72,1)
+  if(a.f>.08&&a.f<.96){
+   mother.dir=1;mother.frame=7;son.frame=7
+   mother.x-=44*high;son.x+=5*high;mother.y+=18*high
+   son.jump=high*119
+  }
  }
  // The belt and its wooden rim occlude the characters below the waist.
- c.save();c.beginPath();c.rect(1150,107,450,554);c.clip()
+ c.save();c.beginPath();c.rect(1110,107,490,554);c.clip()
  actor(mother,t);actor(son,t)
  c.restore()
- if(high>.8)contain('p56',1411,396,70*high)
+ if(high>.8)contain('p56',1398,302,62*high)
  if(shopScan)scanScene(t)
  else{
   const left=game.bought.length-packed,step=Math.min(99,764/Math.max(1,left))

@@ -1,4 +1,4 @@
-// Skeletal rig. All positions are in the 1600 × 900 stage coordinate system.
+// Stage coordinates are in a 1600 by 900 frame.
 const mix=(a,b,t)=>a+(b-a)*t,clamp=(t,l=0,r=1)=>Math.min(r,Math.max(l,t)),smooth=t=>clamp(t)**2*(3-2*clamp(t)),ramp=(t,l,r)=>smooth((t-l)/(r-l)),lerp=(a,b,t)=>a.map((v,i)=>mix(v,b[i],t)),PI=Math.PI
 function around(x,y,a,f,sx=1,sy=sx){c.save();c.translate(x,y);c.rotate(a);c.scale(sx,sy);f();c.restore()}
 function shade(x,y,w,h,opacity=.22){c.save();c.translate(x,y);c.scale(w,h);let grad=c.createRadialGradient(0,0,.2,0,0,1);grad.addColorStop(0,'rgba(113,58,15,'+opacity+')');grad.addColorStop(1,'rgba(133,72,13,0)');c.fillStyle=grad;c.fillRect(-1,-1,2,2);c.restore()}
@@ -7,62 +7,56 @@ function contain(k,x,y,w,h=w){
  const a=img[k],s=Math.min(w/a.width,h/a.height);pic(k,x-a.width*s/2,y-a.height*s/2,a.width*s,a.height*s)
 }
 function food(id,x,y,s,rot=0){around(x,y,rot,()=>contain('p'+id,0,0,s))}
-function joint([x,y],[u,v],a,b,bend){
- let dx=u-x,dy=v-y,d=clamp(Math.hypot(dx,dy),Math.abs(a-b)+.1,a+b-.1),theta=Math.atan2(dy,dx)+bend*Math.acos(clamp((a*a+d*d-b*b)/(2*a*d),-1,1))
- return [x+a*Math.cos(theta),y+a*Math.sin(theta)]
+const frames={"mama":[[68,18,163,565],[354,18,213,565],[636,20,257,559],[965,15,256,568],[59,637,272,578],[339,636,277,574],[667,642,248,573],[971,636,241,580]],"son":[[98,11,184,458],[452,10,246,458],[813,16,256,450],[1193,11,273,456],[87,518,273,463],[448,514,244,464],[829,516,259,465],[1209,514,258,467]],"mamawalk":[[26,42,418,374],[482,42,316,377],[978,42,211,377],[1397,42,269,377],[20,485,427,375],[479,485,322,373],[959,485,217,379],[1376,485,294,379]],"sonwalk":[[29,70,418,296],[499,70,349,299],[970,70,251,306],[1403,70,296,306],[28,514,424,301],[493,514,350,297],[954,514,272,305],[1395,514,304,306]]}
+// Pivots are the centre of each character's waist, in the unscaled paintings.
+const anchors={mama:[87,89,119,104,103,132,76,103],son:[100,101,116,110,102,113,64,105]}
+const steps={mama:[172,155,111,132,177,160,128,154],son:[183,163,139,139,177,158,152,147]}
+// Each walking frame contains a complete pair of legs. The contour follows the
+// sweater hem and bag, so there is no articulated knee, elbow or neck seam.
+const restingHem=new Path2D("M0 0H163V374H137L134 299Q113 308 77 306L78 330Q90 365 74 378L61 382L52 375H0Z")
+const hems={
+ mama:[new Path2D('M0 0H257V304H155Q143 311 113 305L103 358Q101 375 88 374L41 370H0Z'),
+       new Path2D('M0 0H277V300L169 305Q150 313 122 309L113 364Q110 380 94 377L45 370H0Z')],
+ son:[new Path2D('M0 0H256V278L165 281Q151 299 74 281L67 310H0Z'),
+      new Path2D('M0 0H244V278L159 280Q133 300 68 280H0Z')]
 }
-// Map a painted limb segment between its actual rotation pivots.
-function bone(k,A,B,width,height,ax,ay,bx,by){
- let angle=Math.atan2(B[1]-A[1],B[0]-A[0])-Math.atan2((by-ay)*height,(bx-ax)*width)
- let len=Math.hypot(B[1]-A[1],B[0]-A[0])/Math.hypot((by-ay)*height,(bx-ax)*width)
- around(A[0],A[1],angle,()=>pic(k,-ax*width,-ay*height,width,height),1,len)
+function paintFrame(key,i,x,y,s=1){
+ const [u,v,w,h]=frames[key][i]
+ c.drawImage(img[key],u,v,w,h,x,y,w*s,h*s)
 }
-function actor(p,t){
- const m=p.m,k=m?'m':'s',side=p.dir||1,scale=p.scale||1,z=p.move||0,phase=(p.phase||0)*side,
- breath=Math.sin(t*2.5+(m?0:2)),blink=(t+(m?1.4:0))%(m?4.1:3.3)<.126
- const footY=m?256:140,H=m?179:102,up=m?93:53,fore=m?99:53
- const bob=-(p.jump||0)+z*5*Math.cos(phase*2)+(p.bend||0)
- const hip=-footY+bob,tilt=p.lean||0
- const pt=(x,y)=>[x*Math.cos(tilt)-y*Math.sin(tilt),hip+x*Math.sin(tilt)+y*Math.cos(tilt)]
- const loc=([x,y])=>[(x-p.x)/scale*side,(y-p.y)/scale]
- shade(p.x,p.y+1,(m?110:80)*scale,16*scale)
- around(p.x,p.y,0,()=>{
-  function leg(near){
-   let cycle=phase+(near?0:PI),str=m?64:40,ex=(near?-1:1)*(m?24:17)+str*Math.sin(cycle)*z, lift=Math.max(0,Math.cos(cycle))*z*(m?42:28)
-   let A=[(near?-1:1)*(m?22:16),hip-9],B=[ex,-(m?32:20)-lift-(p.jump||0)]
-   let knee=joint(A,B,m?114:60,m?121:65,-1)
-   c.save()
-   bone(k+'thigh',A,knee,m?64:43,m?155:89,.5,.17,.56,.89)
-   bone(k+'foot',knee,B,m?79:55,m?181:105,.31,.11,.39,.8)
-   c.restore()
+function actor(p,t,handsOnly=false){
+ const {m,x,y,dir=1,scale=1,frame:i=0}=p,key=m?'mama':'son'
+ const H=m?548:342,h=frames[key][i][3],pivot=anchors[key][i]
+ const walking=p.distance!=null&&!opt.calm
+ const phase=(p.distance||0)/(m?355:202),step=Math.round(phase*8)%8
+ const moving=walking&&(i===2||i===5||m&&i===0)
+ const heave=moving?Math.sin(4*PI*phase)*(m?3:2):0
+ const tilt=opt.calm||moving||i!==0?0:.006*Math.sin(t*2.1+(m?0:1))
+ if(!handsOnly)shade(x,y+1,(m?105:73)*scale,14*scale)
+ around(x,y-(p.jump||0),tilt,()=>{
+  const s=H/h
+  if(moving&&!handsOnly){
+   const legKey=key+'walk',leg=frames[legKey][step],legH=m?263:137
+   const q=legH/leg[3]
+   paintFrame(legKey,step,-steps[key][step]*q,-legH,q)
   }
-  function arm(near){
-   const A=pt((near?-1:1)*(m?33:20),-H+(m?26:20))
-   let reach=near?p.hand:p.far,kind=near&&p.point?'point':(reach?'grip':'hand')
-   let swing=Math.sin(phase)*(near?-1:1)*z
-   let B=reach?loc(reach):[A[0]+(near?-1:1)*7+swing*up*.70,A[1]+(up+fore)*(.985-.1*Math.abs(swing))]
-   let d=Math.hypot(B[0]-A[0],B[1]-A[1]),factor=Math.min(1.13,(up+fore)/Math.max(d,1))
-   if(d>(up+fore)*1.13)B=lerp(A,B,factor*1.13)
-   const elbow=joint(A,B,up,fore,1)
-   const grip=kind==='grip'
-   const drawTop=()=>bone(k+'upper',A,elbow,m?53:39,m?139:83,m?.47:.66,.16,m?.51:.26,.86)
-   const drawBottom=()=>bone(k+kind,elbow,B,m?(grip?83:68):(grip?38:kind==='point'?43:29),m?146:77,m?.28:kind==='hand'?.62:.31,.13,m?.76:kind==='hand'?.42:.75,grip?.82:.86)
-   if(m){drawTop();drawBottom()}else{drawBottom();drawTop()}
+  c.scale(s,s);c.translate(-pivot,-h+heave)
+  if(handsOnly){
+   c.beginPath();c.rect(i===1?103:151,267,112,44);c.clip()
+  }else if(moving)c.clip(i===0?restingHem:hems[key][+(i===5)])
+  paintFrame(key,i,0,0)
+  if(p.held!=null){
+   const [px,py]=m?[201,209]:[192,182]
+   food(p.held,px,py,m?84:96)
+   // Redraw the original fingers over the bottom edge of the product.
+   c.beginPath()
+   if(m){c.moveTo(154,251);c.lineTo(166,233);c.lineTo(215,226);c.lineTo(232,231);c.lineTo(223,254);c.lineTo(160,265)}
+   else{c.moveTo(143,239);c.lineTo(158,207);c.lineTo(183,204);c.lineTo(201,193);c.lineTo(220,197);c.lineTo(211,244)}
+   c.closePath();c.clip();paintFrame(key,i,0,0)
   }
-  leg(false);leg(true);arm(false);if(m&&p.hand&&p.hand[1]<p.y-484)arm(true)
-  around(0,hip,tilt,()=>{
-   pic(k+'body',m?-62:-50,-H-12+breath*1.4,m?124:100,H+25)
-   if(m)around(-36,-155,.045*Math.sin(phase)*z-.16,()=>pic('purse',-40,-7,82,204))
-   let head=m?186:139
-   around(6,-H+breath*2,(p.nod||0)+breath*.025-tilt*.4,()=>{
-     pic(k+(blink||p.close?'blink':'head'),-head*.53,-head*(m?1.052:.97),head,head*(m?1.09:1))
-   })
-  })
-  if(p.held!==undefined)food(p.held,...loc(p.item),p.size||76)
-  if(!(m&&p.hand&&p.hand[1]<p.y-484))arm(true)
- },side*scale,scale)
+ },dir*scale,scale)
 }
-function cart(x,y,items,roll=0,width=270){
+function cart(x,y,items,roll=0,width=300){
  let sc=width/270
  shade(x+width/2,y,width*.68,18)
  around(x,y,0,()=>{
@@ -75,66 +69,68 @@ function cart(x,y,items,roll=0,width=270){
   })
  },sc,sc)
 }
-const floorY=812,homeM=406,homeS=759,cx=479
+const floorY=817,homeM=438,homeS=773,cx=456
 function pose(m,offset=0){
- let p={m,x:(m?homeM:homeS)+offset,y:floorY,scale:m?.94:1}
- if(m){p.hand=[cx+offset+36,597];p.far=[cx+offset+59,595];p.lean=.10;p.nod=.13}
- return p
-}
-function stride(p,from,to,t){
- p.x=mix(from,to,t);p.phase=(p.x-from)*PI/(p.m?123:80);p.move=Math.min(1,t*9,(1-t)*9)
+ return {m,x:(m?homeM:homeS)+offset,y:floorY,frame:m?1:0}
 }
 function family(t,offset=0){
- let mom=pose(true,offset),son=pose(false,offset),cartX=cx+offset
- let a=game.action
+ const mom=pose(true,offset),son=pose(false,offset),cartX=cx+offset,a=game.action
+ let roll=0,fall
  if(a?.kind==='travel'){
-  for(let p of [mom,son]){p.move=Math.sin(PI*a.f);p.phase=a.f*PI*4;p.dir=a.direction}
-  if(a.direction<0){mom.dir=1;mom.phase*=-1}
-  actor(mom,t);cart(cartX,floorY,game.bought,a.f*18*a.direction);actor(son,t);return
- }
- if(a?.kind==='take'){
-  let {f,id,x,y,adult}=a,p=adult?mom:son
-  const start=p.x,stop=x-(adult?119:110),base=adult?420:564
-  let go=ramp(f,.035,.32),back=ramp(f,.48,.78),at=go-back,turn=f>.454&&f<.936
-  if(adult){delete p.hand;delete p.far;p.lean=0}
-  stride(p,start,stop,at)
+  roll=a.f*18*a.direction
+  for(const p of [mom,son]){p.frame=2;p.distance=a.f*(p.m?710:606)}
+  son.dir=a.direction
+ }else if(a?.kind==='take'){
+  const {f,id,x,y,adult}=a,p=adult?mom:son
+  const high=y<355,start=p.x,stop=x-(adult?(high?123:116):104)
+  const go=ramp(f,.02,.318),back=ramp(f,.48,.765)
+  const path=stop-start
+  p.x=start+path*(go-back)
+  const depth=adult?(high?67:42):13
+  p.y-=depth*(go-back)
+  const turn=f>.461&&f<(adult?.728:.942)
   p.dir=turn?-1:1
-  if(back>0)p.phase+=PI
-  let reach=ramp(f,.29,.41)-ramp(f,.42,.49),drop=ramp(f,.755,.87)-ramp(f,.89,.947)
-  p.lean=.03*reach+.17*drop
-  p.bend=(adult?0:2)*reach+drop*(adult?26:10)
-  p.nod=(y<base-80?-.38:.08)*go*(1-back)+drop*.25
-  let Y=adult?517:605
-  if(f<=.115&&!adult){p.point=true;p.hand=[p.x+75,580]}
-  if(f>.26&&f<.409){
-   let rest=[p.x+4,adult?555:705]
-   p.hand=lerp(rest,[x-19,y+15],reach)
+  if(f<.318){
+   if(!adult&&f<.083)p.frame=1
+   else if(Math.abs(path)>30){p.frame=adult?0:2;p.distance=Math.abs(path*go)}
+  }else if(f<.443){
+   p.frame=adult?(high?3:4):3
+   p.jump=0
+  }else if(f<.765){
+   p.frame=5;p.distance=Math.abs(path*back)
+  }else if(f<.925){
+   p.frame=adult?6:3
+   p.jump=adult?0:14*Math.sin(PI*ramp(f,.755,.925))
   }
-  if(f>=.409&&f<.893){
-   let flip=ramp(f,.428,.50)
-   let carry=[p.x+mix(adult?97:76,adult?-98:-75,flip),Y+Math.cos(p.phase*2)*p.move*4]
-   let item=lerp([x,y],carry,ramp(f,.41,.52))
-   item[1]-=Math.sin(PI*ramp(f,.425,.505))*29
-   let basket=adult?[cx+88,622]:[cx+199,624]
-   if(adult){let sw=ramp(f,.68,.77);p.dir=f>.72?1:p.dir;item=lerp(item,[p.x+108,Y],sw)}
-   let lift=ramp(f,.71,.823);item=lerp(item,basket,lift)
-   item[1]-=Math.sin(lift*PI)*(adult?33:47)
-   item[1]+=ramp(f,.829,.893)*55
-   p.item=item;p.held=id;p.size=adult?88:73
-   p.hand=[item[0]-p.dir*21,item[1]+14]
-   p.far=[item[0]+p.dir*12,item[1]+7]
+  if(f>=.409&&f<.871){
+   // Follow the palm away from the shelf, across the turn, then over the rim.
+   const hand=[p.x+(adult?66:58)*p.dir,p.y-(adult?349:208)]
+   const take=ramp(f,.409,.444),release=ramp(f,adult?.751:.737,.826)
+   const dest=adult?[cx+105,563]:[cx+205,550]
+   let item=[mix(x,p.x+(adult?66:58)*mix(1,-1,ramp(f,.451,.471)),ramp(f,.418,.447)),mix(y,hand[1],take)]
+   if(adult)item[0]+=132*ramp(f,.719,.737)
+   item=lerp(item,dest,release)
+   item[1]-=Math.sin(PI*release)*(adult?18:39)
+   item[1]+=ramp(f,.826,.871)*65
+   if((f>=.444&&f<.451)||(f>=.471&&f<(adult?.719:.737))||(adult&&f>=.737&&f<.751))p.held=id
+   else fall=[id,...item,mix(adult?82:71,72,release)]
   }
-  if(f>.858)p.held=undefined
-  if(adult&&f>=.893)p.dir=1; if(f>=.893&&f<.953)p.hand=lerp(adult?[cx+68,661]:[cx+220,671],[p.x,adult?558:698],ramp(f,.893,.953))
-  if(f>=.953&&adult)Object.assign(p,pose(true))
-  if(f>.9)mom.nod=.13+Math.sin(PI*ramp(f,.90,1))*.24
-  let contents=game.bought
-  if(f>.858){let j=contents.length,dest=[cx+91+(j%4)*46-(j>7?8:0),floorY-115-34*Math.floor(j/4)];food(id,...lerp(adult?[cx+88,644]:[cx+199,644],dest,ramp(f,.858,.97)),66,(j%3-1)*.135)}
-  if(adult&&at>.1){cart(cx,floorY,contents);actor(son,t);actor(mom,t)}
-  else{actor(mom,t);cart(cx,floorY,contents);actor(son,t)}
-  return
+  if(f>=.871){
+   const j=game.bought.length,scale=300/270
+   const dest=[cx+(91+(j%4)*46-(j>7?8:0))*scale,floorY-(115+34*Math.floor(j/4))*scale]
+   fall=[id,...lerp(adult?[cx+105,628]:[cx+205,615],dest,ramp(f,.871,.982)),73,(j%3-1)*.135]
+  }
+  if(f>.93){const watcher=adult?son:mom;watcher.frame=7;watcher.dir=adult?-1:1}
+ }else if(game.hint>1){
+  son.frame=1;son.dir=game.hintDirection||1
+ }else if(game.cheer?.until>now){
+  const watcher=game.cheer.m?son:mom
+  watcher.frame=7;watcher.dir=game.cheer.m?-1:1
  }
- if(game.hint>1){son.point=true;son.dir=game.hintDirection||1;son.hand=[son.x+83*son.dir,566]}
- if(game.win){son.jump=Math.sin(PI*game.win)*38;son.hand=[son.x+47,son.y-269-son.jump];mom.nod=.17}
- actor(mom,t);cart(cartX,floorY,game.bought);actor(son,t)
+ actor(mom,t)
+ if(fall&&a.f>=.871)food(...fall)
+ cart(cartX,floorY,game.bought,roll)
+ if(mom.frame===1||mom.frame===2&&a?.kind==='travel')actor(mom,t,true)
+ actor(son,t)
+ if(fall&&a.f<.871)food(...fall)
 }

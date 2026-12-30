@@ -24,7 +24,7 @@ function choose(id,x,y){
  const adult=y<505
  let duration=2850+Math.abs(x-(adult?homeM:homeS))*1.33
  animate('take',duration,{x,y,adult,id},()=>{
-  game.bought.push(id);if(targets().length){
+  game.cheer={m:adult,until:now+760};game.bought.push(id);if(targets().length){
    if(game.bought.length%2)say(['Нашли!','Вот оно!','Спасибо за помощь!','Отлично!'][Math.floor(game.bought.length/2)%4])
   }else{
    const s=opt.mode==='search'?'Все покупки собраны!':'Всё нашли! Пора на кассу!'
@@ -93,7 +93,7 @@ function shop(t){
  }else shelves(game.dept,t,0)
  let mov=a?.kind==='depart'?ramp(a.f,.36,1):0
  if(mov>0){
-  let dx=1180*mov,p=pose(true,dx),kid=pose(false,dx);for(let q of [p,kid]){q.move=1;q.phase=dx*PI/(q.m?123:80)}
+  let dx=1180*mov,p=pose(true,dx),kid=pose(false,dx);for(let q of [p,kid]){q.frame=2;q.distance=dx}
   actor(p,t);cart(cx+dx,floorY,game.bought,dx/17);actor(kid,t);pic('checkout',1600*(1-mov),0,1600,900)
  }else{
  family(t);drawList(t)

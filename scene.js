@@ -57,7 +57,7 @@ function drawMessage(){
  }
 }
 function cover(t){
- pic('cover',0,0,1600,900)
+ pic('front',0,0,1600,900)
  btn('Играть',800,778,438,156,start)
  if(pressed==='Играть')box(585,709,430,143,72,'#a63a1526')
  if(!opt.calm){
@@ -70,8 +70,9 @@ function cover(t){
 function end(t){
  pic('checkout',0,0,1600,900)
  c.fillStyle='#48290d4a';c.fillRect(0,0,1600,900)
- actor({m:true,x:274,y:797,hand:[384,473],far:[420,354],nod:.15},t)
- actor({m:false,x:1330,y:796,dir:-1,hand:[1233,548],jump:opt.calm?0:Math.max(0,Math.sin((now-game.ended)/180))*25},t)
+ const cheers=now-game.ended<1750
+ actor({m:true,x:232,y:797,frame:cheers?7:0},t)
+ actor({m:false,x:1340,y:796,dir:-1,frame:cheers?7:0,jump:opt.calm||!cheers?0:Math.max(0,Math.sin((now-game.ended)/180))*25},t)
  if(!opt.calm)for(let j=1;j<=42;j++)around(j*827%1600,(j*379+t*(60+j))%955-20,t+j,()=>box(0,0,12,22,4,['#fe9561','#ffe47b','#77bfaa'][j%3]))
  let shift=opt.calm?0:-850*(1-ramp(now-game.ended,0,700))
  around(800,shift,0,()=>{
