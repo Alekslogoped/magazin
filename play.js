@@ -1,4 +1,4 @@
-const $=id=>document.getElementById(id),canvas=$('scene'),c=canvas.getContext('2d'),keys=$('keys'),panel=$('panel'),info=$('info'),img={}
+const $=id=>document.getElementById(id),canvas=$('scene'),c=canvas.getContext('2d',{alpha:false}),keys=$('keys'),panel=$('panel'),info=$('info'),img={}
 let saved=structuredClone(defaults),now=0,drag=null,pressed='',nextKeys=[],active=[],opt,game,elapsed=0,last=0,lastTouch=0,ctx,frameID=0
 const key='secret-shop.settings.1'
 try{saved={...defaults,calm:matchMedia('(prefers-reduced-motion: reduce)').matches,...JSON.parse(localStorage.getItem(key))}}catch{}
@@ -101,7 +101,7 @@ function render(){
  reconcile()
 }
 function loop(time){
- if(!panel.open&&!document.hidden){now+=Math.min(80,time-(last||time));update();render()}
+ if(!panel.open&&!document.hidden){now+=Math.max(0,time-(last||time));update();if(game.action||!active.length||time-elapsed>=41){render();elapsed=time}}
  last=time;frameID=requestAnimationFrame(loop)
 }
 let down=null,blockClick=false
@@ -137,8 +137,8 @@ window.onkeydown=e=>{
  let a=active.find(v=>v.name===name)
  if(a){e.preventDefault();runAction(a)}
 }
-panel.onclose=()=>{lastTouch=now;syncMusic();render()}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)quiet();syncMusic(document.hidden||panel.open)})
+panel.onclose=()=>{last=0;lastTouch=now;syncMusic();render()}
+document.addEventListener('visibilitychange',()=>{last=0;if(document.hidden)quiet();syncMusic(document.hidden||panel.open)})
 home()
 Promise.all([...sprites.map(k=>new Promise((resolve,reject)=>{
  const i=new Image();i.onload=resolve;i.onerror=()=>reject(Error(k));i.src=path(k+'.webp');img[k]=i

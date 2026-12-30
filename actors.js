@@ -31,7 +31,7 @@ function actor(p,t){
    let cycle=phase+(near?0:PI),str=m?64:40,ex=(near?-1:1)*(m?24:17)+str*Math.sin(cycle)*z, lift=Math.max(0,Math.cos(cycle))*z*(m?42:28)
    let A=[(near?-1:1)*(m?22:16),hip-9],B=[ex,-(m?32:20)-lift-(p.jump||0)]
    let knee=joint(A,B,m?114:60,m?121:65,-1)
-   c.save();if(!near)c.filter='brightness(0.93)'
+   c.save()
    bone(k+'thigh',A,knee,m?64:43,m?155:89,.5,.17,.56,.89)
    bone(k+'foot',knee,B,m?79:55,m?181:105,.31,.11,.39,.8)
    c.restore()
@@ -124,7 +124,7 @@ function family(t,offset=0){
    p.hand=[item[0]-p.dir*21,item[1]+14]
    p.far=[item[0]+p.dir*12,item[1]+7]
   }
-  if(f>.858&&f<.887)p.held=undefined;else if(f>=.887)p.held=undefined
+  if(f>.858)p.held=undefined
   if(adult&&f>=.893)p.dir=1; if(f>=.893&&f<.953)p.hand=lerp(adult?[cx+68,661]:[cx+220,671],[p.x,adult?558:698],ramp(f,.893,.953))
   if(f>=.953&&adult)Object.assign(p,pose(true))
   if(f>.9)mom.nod=.13+Math.sin(PI*ramp(f,.90,1))*.24
