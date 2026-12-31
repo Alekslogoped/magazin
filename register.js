@@ -151,12 +151,52 @@ function counter(q){
  }
 }
 
+// Follow the painted paper lip in the 408 × 519 illustration. Only the front
+// panel and the folded right side should cover the groceries.
+const bagLip=new Path2D('M0 53 L13 51 22 44 35 56 48 49 61 61 73 52 87 64 100 54 114 66 129 55 145 67 160 56 175 69 189 56 204 68 217 56 231 68 244 57 258 65 272 54 287 64 301 51 316 60 326 44 334 49 343 34 350 38 358 25 364 30 370 19 377 24 385 10 395 6 408 6 V519 H0 Z')
+const paper={x:1209,y:592,w:222,h:275}
+function beltStep(n){return Math.min(99,764/Math.max(1,n))}
+function pocket(j){
+ const id=game.bought[j],sprite=img['p'+id],slot=j%3
+ const size=[82,81,79][slot],h=size*Math.min(1,sprite.height/sprite.width)
+ // Even a flat loaf rests just inside the paper rather than above the lip.
+ return [id,paper.x+[54,148,101][slot],paper.y+31-h*[.13,.14,.04][slot],size,[-.12,.12,-.035][slot]]
+}
+function shoppingBag(packed,phase){
+ const {x,y,w,h}=paper
+ shade(x+w*.48,y+h-6,w*.65,16,.27)
+ pic('bag',x,y,w,h)
+ const lowering=ramp(phase,.71,.92)
+ // Each new item gently pushes the previous one in its column deeper.
+ for(let j=Math.max(0,packed-3);j<packed;j++){
+  const item=pocket(j)
+  if(j===packed-3)item[2]+=lowering*76
+  food(...item)
+ }
+ if(phase>0){
+  const [id,tx,ty,size,angle]=pocket(packed)
+  const lift=ramp(phase,0,.45),across=ramp(phase,.39,.72)
+  const settle=opt.calm?0:5*Math.sin(PI*ramp(phase,.88,1))
+  const px=mix(1091,1162,ramp(phase,0,.27))+48*ramp(phase,.27,.48)+(tx-1210)*across
+  const py=mix(745,535,lift)-18*Math.sin(PI*across)+(ty-535)*lowering+settle
+  const startSize=.91*beltStep(game.bought.length-packed)
+  food(id,px,py,mix(startSize,size,lift),angle*across)
+ }
+ // Clip to the original serrations so that packages sit in front of the
+ // dark back wall, while their lower ends disappear inside the bag.
+ c.save()
+ c.translate(x,y);c.scale(w/408,h/519)
+ c.clip(bagLip)
+ pic('bag',0,0,408,519)
+ c.restore()
+}
+
 function register(t){
  pic('checkout',0,0,1600,900)
  const shopScan=game.screen==='scan',a=game.action,ending=a?.kind==='five'
  let mother={m:true,x:1305,y:862,scale:1.19,dir:-1,frame:0}
  let son={m:false,x:1495,y:783,scale:1.12,dir:-1,frame:0}
- let packed=game.packed,carry,phase=0,slide=0,bagX=1323,high=0
+ let packed=game.packed,phase=0,slide=0,high=0
  if(!shopScan){
   const f=a?.kind==='pack'?a.f:0,n=f?(a.to-a.from):0,u=Math.max(0,f*(n+1)-1)
   packed+=Math.floor(u)
@@ -166,13 +206,13 @@ function register(t){
   }
   if(f&&u>0&&packed<a.to){
    phase=u%1
-   const item=game.bought[packed],lift=ramp(phase,0,.42),put=ramp(phase,.46,.94)
-   slide=lift
-   mother.frame=phase>.03&&phase<.91?6:0
-   mother.x+=60*lift
-   mother.y+=35*(1-lift)
-   const px=mix(1091,1217,lift)+put*106,py=745-lift*180+put*82-Math.sin(put*PI)*75
-   carry=[item,px,py]
+   slide=ramp(phase,0,.45)
+   const reach=ramp(phase,.04,.44)-ramp(phase,.75,1)
+   // Keep the same leaning pose between consecutive items.
+   const finish=ramp(u,n-.13,n)
+   mother.frame=finish<.88?6:0
+   mother.x+=reach*58+24*(ramp(phase,.41,.68)-ramp(phase,.72,.95))
+   mother.y+=55*(1-reach)*(1-finish)-26*reach
   }
  }
  if(ending){
@@ -190,15 +230,15 @@ function register(t){
  if(high>.8)contain('p56',1398,302,62*high)
  if(shopScan)scanScene(t)
  else{
-  const left=game.bought.length-packed,step=Math.min(99,764/Math.max(1,left))
+  const left=game.bought.length-packed
+  const step=mix(beltStep(left),beltStep(left-1),slide)
   if(!game.helper)for(let i=packed;i<game.bought.length;i++){
    if(i===packed&&phase)continue
    food(game.bought[i],1091-(i-packed-slide)*step,745,step*.91)
   }
-  if(carry)food(...carry,86)
-  for(let j=0;j<packed;j++)food(game.bought[j],bagX-41+j%3*45,625-Math.floor(j/3)*22,77)
-  pic('bag',bagX-95,615,191,249)
+
   if(ending){text('Все покупки собраны!',800,305,68,sage,'Hand',638);text('Дай пять!',800,573,55,sage,'Hand')}else mathScene(t)
+  shoppingBag(packed,phase)
  }
  icon('Повторить','undo',391,179,explain,38)
  receipt()
